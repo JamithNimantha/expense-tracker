@@ -1,57 +1,74 @@
-# ExpenseTracker
+# Expense tracker
 
-## Overview
-ExpenseTracker is a web application designed to help users track their expenses. It uses Spring Boot for the backend, Thymeleaf for the frontend, and H2 as the database.
+A small Spring Boot web app for logging income and expenses by category, with a running balance per user.
 
-## Features
-- User authentication and authorization
-- Expense tracking and categorization
-- Reporting and analytics
-- H2 database console for easy database management
+The package name (`lk.ac.iit.asd.grp15`) comes from its start as group coursework at university.
 
-## Technologies Used
-- Spring Boot
-- Thymeleaf
-- H2 Database
-- Hibernate
-- HikariCP
+## What it does
 
-## Getting Started
+- Lets people register and log in. Passwords are hashed with BCrypt.
+- Records transactions as income or expense, each with a description, amount, date and category.
+- Lists a user's transactions, newest first, with the total (income minus expenses) underneath.
+- Filters the list to income only or expenses only, and searches by description.
+- Lets you edit and delete transactions.
+- Manages categories (add, edit, delete). Each new user gets a copy of the default categories: Food, Transport, Entertainment and Salary.
+- Keeps each user's data separate by filtering on the `createdBy` audit field.
 
-### Prerequisites
-- Java 17 or higher
-- Maven 3.6.0 or higher
+## Tech
 
-### Installation
-1. Clone the repository:
-   ```sh
-   git clone https://github.com/JamithNimantha/ExpenseTracker.git
-   cd ExpenseTracker
-   ```
+Spring Boot 3.2.2, Java 17, Spring MVC, Spring Security, Spring Data JPA, Thymeleaf with the layout dialect, H2, Lombok. The pages use Bootstrap 4 and jQuery from public CDNs.
 
-2. Build the project using Maven:
-   ```sh
-   mvn clean install
-   ```
+## Run it
 
-3. Run the application:
-   ```sh
-   mvn spring-boot:run
-   ```
+You need Java 17 or newer. Maven is not required because the repo includes the Maven wrapper (Maven 3.9.5).
 
-### Configuration
-The application can be configured using the `src/main/resources/application.properties` file. Key configuration properties include:
+```bash
+git clone https://github.com/JamithNimantha/expense-tracker.git
+cd expense-tracker
+./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
+```
 
-- \`spring.datasource.url\`: URL for the H2 database.
-- \`spring.datasource.username\`: Database username.
-- \`spring.datasource.password\`: Database password.
-- \`server.port\`: Port on which the application runs.
+Then open http://localhost:8080 and register an account. No external database or service is needed. Without internet access the pages load but have no styling, because CSS and JavaScript come from CDNs.
 
-### Accessing the Application
-Once the application is running, you can access it at \`http://localhost:8080\`.
+To build a jar and run the single test (a Spring context load test):
 
-### H2 Console
-The H2 database console can be accessed at \`http://localhost:8080/h2-console\`. Use the following credentials:
-- **JDBC URL**: \`jdbc:h2:file:./data/expense_tracker\`
-- **Username**: \`root\`
-- **Password**: \`root\`
+```bash
+./mvnw package
+java -jar target/expense-tracker-1.0.jar
+```
+
+## Configuration
+
+Everything is in `src/main/resources/application.properties`:
+
+```properties
+spring.datasource.url=jdbc:h2:file:./data/expense_tracker
+spring.datasource.username=<db-user>
+spring.datasource.password=<db-password>
+spring.h2.console.enabled=true
+spring.h2.console.path=/h2-console
+spring.jpa.hibernate.ddl-auto=update
+server.address=0.0.0.0
+server.port=8080
+```
+
+- The database is a file under `./data/`, relative to where you start the app. Switch to the commented-out `jdbc:h2:mem:expense_tracker` line for a throwaway in-memory database.
+- Hibernate creates and updates the tables on start (`ddl-auto=update`).
+- `server.address=0.0.0.0` makes the app reachable from other machines on your network. Change it to `127.0.0.1` if you don't want that.
+
+## How it works
+
+- `TransactionController`, `CategoryController` and `UserController` serve Thymeleaf pages under `src/main/resources/templates`.
+- JPA auditing (`AuditConfig`, `AuditorAwareImpl`) fills in `createdBy` and `modifiedBy` from the logged-in user. Queries use `createdBy` to show only your own records.
+- `Transaction.getAmount()` returns expenses as negative numbers, so the total is a plain sum.
+- The income and expense filter uses a singleton `FilterFactory` that returns an `ICriteria` implementation (`Income` or `Expense`).
+- `DataInitializer` seeds an `admin` user and the default categories on first start. The admin password is hard-coded in that class, so change it before running this anywhere shared.
+
+## Known limitations
+
+- Delete actions need a check that the record belongs to the signed-in user before this is used for real data.
+- The registration page does not show validation errors. If a username is under 6 characters, already taken, or the password is not 8 to 32 characters, the form just reloads.
+- An unknown `?filter=` value causes a server error.
+- The "recurring" option is stored but nothing acts on it. There are no recurring transactions or reports.
+- The H2 console path is open in the security config, but Spring Security's default CSRF and frame protection may stop the console from working without extra setup.
+- Only one test exists, and it only checks that the application context starts.
